@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>CRM & Dashboard Multi-Abas</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+        }
+        body {
+            display: flex;
+            flex-direction: row;
+        }
+        button, a, select, input, textarea {
+            touch-action: manipulation;
+        }
+        .sidebar {
+            width: 260px;
+            min-width: 260px;
+            background: rgba(30, 41, 59, 0.96);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            z-index: 900;
+        }
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.65);
+            backdrop-filter: blur(2px);
+            z-index: 850;
+        }
+        .sidebar-backdrop.open { display: block; }
+        .mobile-topbar {
+            display: none;
+            position: sticky;
+            top: 0;
+            z-index: 700;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: calc(10px + env(safe-area-inset-top)) 16px 12px;
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .btn-menu-mobile {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 20px;
+        }
+        .nav-section-title {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #64748b;
+            padding: 12px 12px 6px;
+        }
+        .nav-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 14px;
+            min-height: 42px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: left;
+            margin-bottom: 4px;
+            transition: all 0.15s ease;
+        }
+        .nav-btn:hover { background: #1e293b; color: #ffffff; }
+        .nav-btn.active {
+            background: rgba(59, 130, 246, 0.14);
+            border-color: rgba(59, 130, 246, 0.35);
+            color: #60a5fa;
+        }
+        .sidebar-footer {
+            padding-top: 14px;
+            border-top: 1px solid #1e293b;
+        }
+        .status-text {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .btn-sync {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 14px;
+            min-height: 42px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #f1f5f9;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-sync:hover { background: #334155; }
+
+        .main-shell {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 24px calc(32px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) 32px;
+        }
+        .hidden { display: none !important; }
+        .card {
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 20px;
+        }
+        .page-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .page-title { font-size: 24px; font-weight: 700; color: #ffffff; }
+        .page-subtitle { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 0.75fr 1fr 1.35fr;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 1180px) {
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 640px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+        }
+        .kpi-card { padding: 16px 18px; }
+        .kpi-card.compact { padding: 14px 16px; }
+        .kpi-card.month-highlight {
+            border-color: rgba(34, 197, 94, 0.55);
+            background: rgba(20, 83, 45, 0.24);
+            cursor: pointer;
+        }
+        .kpi-card.month-highlight:hover { border-color: #22c55e; }
+        .kpi-label { font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+        .kpi-value { font-size: 23px; font-weight: 700; color: #ffffff; }
+        .kpi-card.compact .kpi-value { font-size: 20px; }
+        .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+        @media (max-width: 1024px) {
+            .mobile-topbar { display: flex; }
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                height: 100dvh;
+                transform: translateX(-100%);
+                transition: transform 0.22s ease;
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            }
+            .sidebar.open { transform: translateX(0); }
+            .main-content {
+                padding: 18px calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+            }
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+        .chart-box { position: relative; height: 240px; width: 100%; }
+        .forecast-card { margin-top: 20px; border-color: rgba(59, 130, 246, 0.28); }
+        .forecast-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .forecast-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .forecast-pill {
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            font-size: 12px;
+            color: #e2e8f0;
+        }
+        .forecast-pill strong { color: #60a5fa; }
+        .forecast-chart-box { position: relative; height: 250px; width: 100%; }
+
+        .month-strip-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
+        .month-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #e2e8f0;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .month-pill:hover { border-color: #22c55e; color: #ffffff; }
+        .month-pill.active {
+            background: rgba(34, 197, 94, 0.2);
+            border-color: #22c55e;
+            color: #86efac;
+        }
+        .month-count {
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.22);
+            color: #93c5fd;
+            font-size: 10px;
+        }
+
+        .detail-panel { margin-top: 20px; border-color: rgba(59, 130, 246, 0.35); }
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #1e293b;
+        }
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 20px;
+            align-items: stretch;
+        }
+        @media (max-width: 1050px) { .detail-grid { grid-template-columns: 1fr; } }
+        .detail-col-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .detail-col-title { font-size: 13px; font-weight: 700; color: #e2e8f0; }
+        .btn-client-contact {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(37, 99, 235, 0.22);
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            color: #93c5fd;
+            border-radius: 9px;
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-client-contact:hover { background: #2563eb; color: #ffffff; }
+        .kv-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .kv-box {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+        .kv-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 4px; }
+        .kv-val { font-size: 13px; font-weight: 600; color: #f8fafc; word-break: break-word; }
+        .site-link { color: #60a5fa; text-decoration: underline; font-weight: 600; }
+        .dash-map-box {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 290px;
+        }
+        .dash-map-top {
+            padding: 10px 12px;
+            background: rgba(15, 23, 42, 0.9);
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .input-search {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            border-radius: 12px;
+            padding: 9px 14px;
+            font-size: 16px;
+            outline: none;
+        }
+        .input-search:focus { border-color: #3b82f6; }
+        .select-year {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            border-radius: 12px;
+            padding: 9px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+        .btn-new-record {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #2563eb;
+            border: 1px solid #3b82f6;
+            color: #ffffff;
+            border-radius: 12px;
+            padding: 9px 14px;
+            min-height: 40px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-new-record:hover { background: #1d4ed8; }
+        .btn-clear {
+            background: rgba(244, 63, 94, 0.14);
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            color: #fb7185;
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-close-panel {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #cbd5e1;
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .action-btns { display: inline-flex; align-items: center; gap: 6px; }
+        .btn-edit-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            background: rgba(59, 130, 246, 0.14);
+            color: #93c5fd;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-delete-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            background: rgba(244, 63, 94, 0.14);
+            color: #fda4af;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.78);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+            z-index: 9999;
+        }
+        .modal-card {
+            width: 100%;
+            max-width: 680px;
+            max-height: 90dvh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: #1e293b;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        }
+        .modal-card.split-wide { max-width: 1040px; }
+        .modal-split-layout { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .modal-split-layout.has-side { grid-template-columns: 1.05fr 0.95fr; align-items: start; }
+        @media (max-width: 860px) {
+            .modal-card.split-wide { max-width: 680px; }
+            .modal-split-layout.has-side { grid-template-columns: 1fr; }
+        }
+        .modal-col-box {
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 14px;
+            padding: 16px;
+        }
+        .modal-col-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        }
+        .modal-col-title { font-size: 13px; font-weight: 700; color: #e2e8f0; }
+        .side-toggle-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #93c5fd;
+            cursor: pointer;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 14px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #334155;
+        }
+        .modal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .form-field { display: flex; flex-direction: column; gap: 6px; position: relative; }
+        .form-field label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; }
+        .form-field input, .form-field select, .form-field textarea {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 16px;
+            font-family: inherit;
+            outline: none;
+            width: 100%;
+            color-scheme: dark;
+        }
+        .form-field textarea { min-height: 76px; resize: vertical; }
+        .address-input-row { display: flex; gap: 8px; align-items: center; }
+        .address-input-row input { flex: 1; }
+        .btn-geo-lookup {
+            background: rgba(59, 130, 246, 0.16);
+            border: 1px solid rgba(59, 130, 246, 0.45);
+            color: #93c5fd;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .address-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 4px;
+            background: #0f172a;
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            border-radius: 10px;
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 10000;
+        }
+        .address-suggestion-item { padding: 9px 12px; font-size: 12px; color: #e2e8f0; border-bottom: 1px solid rgba(148, 163, 184, 0.12); cursor: pointer; }
+        .address-suggestion-status { padding: 8px 12px; font-size: 11px; color: #94a3b8; }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 14px; border-top: 1px solid #334155; }
+        .btn-save { background: #2563eb; border: 1px solid #3b82f6; color: #ffffff; border-radius: 10px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .edit-feedback { font-size: 12px; margin-right: auto; align-self: center; color: #94a3b8; }
+
+        .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; color: #e2e8f0; }
+        thead { background: rgba(15, 23, 42, 0.65); color: #94a3b8; font-size: 11px; text-transform: uppercase; }
+        th, td { padding: 12px 14px; border-bottom: 1px solid #1e293b; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        tbody tr.clickable-row { cursor: pointer; }
+        tbody tr.clickable-row:hover { background: rgba(51, 65, 85, 0.45); }
+
+        .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+        .uf-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; }
+
+        .panel-opps { margin-top: 24px; border-color: rgba(59, 130, 246, 0.35); }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #1e293b; }
+        .company-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; align-items: stretch; }
+        @media (max-width: 980px) { .company-detail-grid { grid-template-columns: 1fr; } }
+        .company-contacts-card { display: flex; flex-direction: column; min-height: 360px; border-color: rgba(59, 130, 246, 0.28); }
+        .company-map-card { display: flex; flex-direction: column; min-height: 360px; padding: 0; overflow: hidden; border-color: rgba(59, 130, 246, 0.28); }
+        .company-map-body { flex: 1; min-height: 310px; display: flex; flex-direction: column; }
+        .contact-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+        .contact-item { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+        .contact-name { font-size: 13px; font-weight: 700; color: #ffffff; }
+        .contact-meta { font-size: 12px; color: #94a3b8; display: flex; flex-wrap: wrap; gap: 12px; }
+
+        .map-layout { display: flex; gap: 16px; height: calc(100dvh - 125px); min-height: 420px; }
+        @media (max-width: 900px) {
+            .map-layout { flex-direction: column; height: auto; }
+            .map-sidebar { width: 100%; max-height: 240px; }
+            .map-frame-wrap { min-height: 360px; }
+        }
+        .map-sidebar { width: 300px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .map-item { padding: 10px 12px; border-radius: 10px; background: #0f172a; border: 1px solid #1e293b; cursor: pointer; }
+        .map-item:hover { border-color: #3b82f6; }
+        .map-frame-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+        .map-bar { padding: 10px 14px; background: #0f172a; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+        iframe { width: 100%; flex: 1; border: 0; background: #020617; }
+    </style>
+</head>
+<body>
+
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <aside id="sidebar" class="sidebar">
+        <div>
+            <div class="brand">
+                <i data-lucide="building-2" style="color:#3b82f6;width:26px;height:26px;"></i>
+                <span>CRM Vendas</span>
+            </div>
+
+            <nav id="navigation-menu">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn active">
+                    <i data-lucide="layout-dashboard" style="width:16px;height:16px;"></i> Dashboard
+                </button>
+                <button onclick="switchTab('mapa')" id="nav-mapa" class="nav-btn">
+                    <i data-lucide="map-pin" style="width:16px;height:16px;color:#fb7185;"></i> Mapa de Empresas
+                </button>
+
+                <div class="nav-section-title">Módulos do CRM</div>
+                <button onclick="switchTab('Empresas')" id="nav-Empresas" class="nav-btn">
+                    <i data-lucide="building" style="width:16px;height:16px;"></i> Empresas
+                </button>
+                <button onclick="switchTab('Contatos')" id="nav-Contatos" class="nav-btn">
+                    <i data-lucide="users" style="width:16px;height:16px;"></i> Contatos
+                </button>
+                <button onclick="switchTab('Oportunidades')" id="nav-Oportunidades" class="nav-btn">
+                    <i data-lucide="briefcase" style="width:16px;height:16px;"></i> Oportunidades
+                </button>
+                <button onclick="switchTab('Obs. Oportunidades')" id="nav-Obs. Oportunidades" class="nav-btn">
+                    <i data-lucide="file-text" style="width:16px;height:16px;"></i> Obs. Oportunidades
+                </button>
+                <button onclick="switchTab('Expenses')" id="nav-Expenses" class="nav-btn">
+                    <i data-lucide="receipt" style="width:16px;height:16px;"></i> Expenses
+                </button>
+                <button onclick="switchTab('LeadsFeira')" id="nav-LeadsFeira" class="nav-btn">
+                    <i data-lucide="qr-code" style="width:16px;height:16px;"></i> Leads Feira
+                </button>
+                <button onclick="switchTab('Lead Pagos')" id="nav-Lead Pagos" class="nav-btn">
+                    <i data-lucide="target" style="width:16px;height:16px;"></i> Leads Pagos
+                </button>
+            </nav>
+        </div>
+
+        <div class="sidebar-footer">
+            <div id="status-banner" class="status-text">Aguardando sincronização...</div>
+            <button onclick="fetchDataFromGoogleSheet(true)" id="btn-refresh" class="btn-sync">
+                <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i> Sincronizar Dados
+            </button>
+        </div>
+    </aside>
+
+    <div class="main-shell">
+        <header class="mobile-topbar">
+            <button type="button" onclick="toggleSidebar()" class="btn-menu-mobile">
+                <i data-lucide="menu" style="width:16px;height:16px;"></i> Menu
+            </button>
+            <span id="mobileHeaderTitle" style="font-size:14px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Dashboard</span>
+            <button type="button" onclick="fetchDataFromGoogleSheet(false)" class="btn-close-panel" title="Sincronizar">↻</button>
+        </header>
+
+        <main class="main-content">
+            <section id="view-dashboard">
+                <div class="page-header">
+                    <div>
+                        <h2 class="page-title">Dashboard Geral de Vendas</h2>
+                        <p id="dashboard-subtitle" class="page-subtitle">Todas as negociações</p>
+                    </div>
+                    <div class="toolbar">
+                        <select id="yearFilter" onchange="setYearFilter(this.value)" class="select-year" title="Filtrar por ano">
+                            <option value="all">Todos os anos</option>
+                        </select>
+                        <button id="btn-clear-filter" onclick="clearAllFilters()" class="btn-clear hidden">Limpar Filtro</button>
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="card kpi-card">
+                        <div class="kpi-label">Valor Total</div>
+                        <div id="kpi-total-valor" class="kpi-value">R$ 0,00</div>
+                    </div>
+                    <div class="card kpi-card compact">
+                        <div class="kpi-label">Oportunidades</div>
+                        <div id="kpi-total-opps" class="kpi-value">0</div>
+                    </div>
+                    <div class="card kpi-card compact">
+                        <div class="kpi-label">Ticket Médio Mensal</div>
+                        <div id="kpi-ticket-medio" class="kpi-value">R$ 0,00</div>
+                        <div id="kpi-ticket-sub" class="kpi-sub">Média de jan até hoje</div>
+                    </div>
+                    <div id="kpi-month-card" onclick="clearSelectedMonth()" class="card kpi-card">
+                        <div id="kpi-month-label" class="kpi-label">Total do Mês</div>
+                        <div id="kpi-month-valor" class="kpi-value">—</div>
+                        <div id="kpi-month-sub" class="kpi-sub">Selecione um mês para somar</div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="card">
+                        <h3 style="font-size:14px;font-weight:600;margin-bottom:12px;">Status (clique para filtrar)</h3>
+                        <div class="chart-box"><canvas id="chartStatus"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3 id="chartValoresTitle" style="font-size:14px;font-weight:600;margin-bottom:10px;">Oportunidades por Data de Fechamento</h3>
+                        <div id="month-summary-strip" class="month-strip-wrap"></div>
+                        <div class="chart-box"><canvas id="chartValores"></canvas></div>
+                    </div>
+                </div>
+
+                <div class="card forecast-card">
+                    <div class="forecast-header">
+                        <div>
+                            <h3 style="font-size:15px;font-weight:700;color:#fff;">Previsão de Fechamento (Próximos 12 Meses)</h3>
+                            <p id="forecast-subtitle" class="page-subtitle">Pipeline aberto por mês previsto • Jan/2027 a Dez/2027</p>
+                        </div>
+                        <div class="forecast-metrics">
+                            <span class="forecast-pill">Previsto 12m: <strong id="forecast-total-value">R$ 0,00</strong></span>
+                            <span class="forecast-pill">Oportunidades: <strong id="forecast-total-count">0</strong></span>
+                            <select id="forecastModeSelect" onchange="renderForecast12Months()" class="select-year" title="Modo da previsão">
+                                <option value="raw">Valor Bruto</option>
+                                <option value="weighted">Ponderado por Estágio</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="forecast-chart-box"><canvas id="chartForecast12m"></canvas></div>
+                </div>
+
+                <div id="dashboard-opp-detail" class="card detail-panel hidden">
+                    <div class="detail-header">
+                        <div>
+                            <h3 style="font-size:15px;font-weight:700;">Detalhes: <span id="detail-opp-title" style="color:#60a5fa;"></span></h3>
+                            <p id="detail-opp-subtitle" class="page-subtitle"></p>
+                        </div>
+                        <button onclick="closeOppDetail()" class="btn-close-panel">Fechar</button>
+                    </div>
+
+                    <div class="detail-grid">
+                        <div>
+                            <div class="detail-col-header">
+                                <span class="detail-col-title">Dados da Oportunidade</span>
+                            </div>
+                            <div id="detail-opp-fields" class="kv-list"></div>
+
+                            <div class="detail-col-header" style="margin-top:8px;">
+                                <span class="detail-col-title">Dados do Cliente</span>
+                                <button type="button" id="btnDetailAddContact" onclick="openCreateContactForDetailClient()" class="btn-client-contact hidden">
+                                    + Cadastrar Contato
+                                </button>
+                            </div>
+                            <div id="detail-client-fields" class="kv-list"></div>
+                        </div>
+
+                        <div class="dash-map-box">
+                            <div class="dash-map-top">
+                                <span id="detail-map-address" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Endereço da empresa</span>
+                                <a id="detail-map-link" href="#" target="_blank" class="hidden" style="color:#60a5fa;text-decoration:none;font-weight:600;white-space:nowrap;">Abrir no Maps</a>
+                            </div>
+                            <iframe id="detail-map-frame" src="about:blank" loading="lazy"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-mapa" class="hidden">
+                <div class="map-layout">
+                    <div class="card map-sidebar">
+                        <h3 style="font-size:14px;font-weight:700;">Empresas Mapeadas</h3>
+                        <input type="text" id="mapListSearch" oninput="renderMapCompanyList()" placeholder="Filtrar empresas..." class="input-search" style="width:100%;">
+                        <div id="mapCompanyList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                    </div>
+                    <div class="card map-frame-wrap">
+                        <div class="map-bar">
+                            <span id="activeMapTitle" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Selecione uma empresa</span>
+                            <a id="activeMapExternalLink" href="#" target="_blank" class="hidden" style="color:#60a5fa;text-decoration:none;font-weight:600;margin-left:10px;">Abrir no Maps</a>
+                        </div>
+                        <iframe id="googleMapFrame" src="about:blank" loading="lazy"></iframe>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-table" class="hidden">
+                <div class="page-header">
+                    <div>
+                        <h2 id="current-sheet-title" class="page-title">Aba</h2>
+                        <p id="table-hint" class="page-subtitle">Dados integrados ao Google Sheets</p>
+                    </div>
+                    <div class="toolbar">
+                        <button type="button" id="btnNewRecord" onclick="openCreateRecordModal()" class="btn-new-record hidden">
+                            + Novo Registro
+                        </button>
+                        <select id="leadProductFilter" onchange="filterCurrentTable()" class="select-year hidden" title="Filtrar por produto">
+                            <option value="all">Todos os produtos</option>
+                        </select>
+                        <select id="leadStateFilter" onchange="filterCurrentTable()" class="select-year hidden" title="Filtrar por estado">
+                            <option value="all">Todos os estados</option>
+                        </select>
+                        <input type="text" id="searchInput" oninput="filterCurrentTable()" placeholder="Buscar..." class="input-search">
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead id="dynamicTableHeader"></thead>
+                            <tbody id="dynamicTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="company-opportunities-panel" class="card panel-opps hidden">
+                    <div class="panel-header">
+                        <div>
+                            <h3 style="font-size:15px;font-weight:700;">Oportunidades: <span id="selected-company-name" style="color:#60a5fa;"></span></h3>
+                            <p id="selected-company-summary" class="page-subtitle"></p>
+                        </div>
+                        <button onclick="closeCompanyDetailPanels()" class="btn-close-panel">Fechar</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead id="companyOppsHeader"></thead>
+                            <tbody id="companyOppsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="company-detail-grid" class="company-detail-grid hidden">
+                    <div class="card company-contacts-card">
+                        <div class="detail-col-header" style="padding-bottom:10px;border-bottom:1px solid #1e293b;">
+                            <div>
+                                <h3 style="font-size:15px;font-weight:700;">Contatos Cadastrados</h3>
+                                <p id="company-contacts-summary" class="page-subtitle">0 contato(s) vinculado(s)</p>
+                            </div>
+                            <button type="button" id="btnCompanyAddContact" onclick="openCreateContactForSelectedCompany()" class="btn-client-contact">
+                                + Novo Contato
+                            </button>
+                        </div>
+                        <div id="companyContactsList" class="contact-list"></div>
+                    </div>
+
+                    <div class="card company-map-card">
+                        <div class="map-bar">
+                            <span id="companyDetailMapTitle" style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Localização da empresa</span>
+                            <a id="companyDetailMapLink" href="#" target="_blank" class="hidden" style="color:#60a5fa;text-decoration:none;font-weight:600;margin-left:10px;white-space:nowrap;">Abrir no Maps</a>
+                        </div>
+                        <div class="company-map-body">
+                            <iframe id="companyDetailMapFrame" src="about:blank" loading="lazy"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="editRecordModal" class="modal-backdrop hidden" onclick="if(event.target === this) closeRecordModal();">
+        <div id="recordModalCard" class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h3 id="recordModalTitle" style="font-size:16px;font-weight:700;color:#fff;">Editar Registro</h3>
+                    <p id="recordModalSubtitle" class="page-subtitle">Altere os campos abaixo e clique em Salvar</p>
+                </div>
+                <button type="button" onclick="closeRecordModal()" class="btn-close-panel">Fechar</button>
+            </div>
+            <form id="recordForm" onsubmit="saveRecord(event)">
+                <div id="recordModalLayout" class="modal-split-layout">
+                    <div id="recordMainBox" class="modal-col-box">
+                        <div id="recordMainHeader" class="modal-col-heading hidden">
+                            <span class="modal-col-title">Dados da Empresa</span>
+                        </div>
+                        <div id="recordModalFields" class="modal-grid"></div>
+                    </div>
+                    <div id="sideContactPanel" class="modal-col-box hidden">
+                        <div class="modal-col-heading">
+                            <span class="modal-col-title">Contato do Cliente</span>
+                            <label class="side-toggle-label">
+                                <input type="checkbox" id="includeSideContact" checked onchange="toggleSideContactInputs()">
+                                <span>Cadastrar junto</span>
+                            </label>
+                        </div>
+                        <div id="sideContactFields" class="modal-grid"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <span id="recordFeedback" class="edit-feedback"></span>
+                    <button type="button" onclick="closeRecordModal()" class="btn-close-panel">Cancelar</button>
+                    <button type="submit" id="btnSaveRecord" class="btn-save">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbx68kghNg6BC8ug7JtwLODitz8ihwGo8t1wEEyLy_XvBmaV6NR2ZljkZbalmot0dfYfew/exec";
+        const CACHE_KEY = "crm_vendas_cache_v1";
+        const PALETTE = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4'];
+        const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+        const STAGE_WEIGHTS = {
+            'descoberta': 0.15,
+            'demonstracao': 0.30,
+            'demonstração': 0.30,
+            'proposta': 0.60,
+            'fechamento': 0.85,
+            'negociacao': 0.75,
+            'negociação': 0.75
+        };
+
+        function toggleSidebar(forceState) {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar || !backdrop) return;
+            const next = typeof forceState === 'boolean' ? forceState : !sidebar.classList.contains('open');
+            sidebar.classList.toggle('open', next);
+            backdrop.classList.toggle('open', next);
+        }
+
+        function generateHex8() {
+            const hex = '0123456789abcdef';
+            let id = '';
+            for (let i = 0; i < 8; i++) id += hex[Math.floor(Math.random() * 16)];
+            return id;
+        }
+
+        function sanitizePhoneForSheet(rawPhone) {
+            const val = String(rawPhone ?? '').trim();
+            if (!val) return '';
+            const clean = val.replace(/^'+/, '');
+            if (!clean) return '';
+            return /^[+\-=]/.test(clean) ? `'${clean}` : clean;
+        }
+
+        function maskCnpj(raw) {
+            const digits = String(raw || '').replace(/\D/g, '').slice(0, 14);
+            let out = digits;
+            if (digits.length > 2) out = `${digits.slice(0, 2)}.${digits.slice(2)}`;
+            if (digits.length > 5) out = `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+            if (digits.length > 8) out = `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+            if (digits.length > 12) out = `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+            return out;
+        }
+
+        function maskPhoneIntl(raw) {
+            const cleaned = String(raw || '').replace(/^'+/, '').trim();
+            let digits = cleaned.replace(/\D/g, '');
+            if (!digits) return '';
+            if (digits.startsWith('00')) digits = digits.slice(2);
+            let cc = '', rest = '';
+            if (cleaned.startsWith('+') || digits.length > 11) {
+                if (digits.startsWith('55') && digits.length >= 12) {
+                    cc = '55'; rest = digits.slice(2, 13);
+                } else {
+                    const ccLen = digits.length >= 13 ? 2 : Math.min(2, Math.max(1, digits.length - 10));
+                    cc = digits.slice(0, ccLen); rest = digits.slice(ccLen, ccLen + 11);
+                }
+            } else {
+                cc = '55'; rest = digits.slice(0, 11);
+            }
+            let formatted = `+${cc}`;
+            if (rest.length > 0) {
+                if (rest.length <= 2) formatted += ` (${rest}`;
+                else {
+                    const ddd = rest.slice(0, 2), local = rest.slice(2);
+                    formatted += ` (${ddd})`;
+                    if (local.length <= 4) formatted += ` ${local}`;
+                    else if (local.length <= 8) formatted += ` ${local.slice(0, 4)}-${local.slice(4)}`;
+                    else formatted += ` ${local.slice(0, 5)}-${local.slice(5, 9)}`;
+                }
+            }
+            return formatted;
+        }
+
+        function applyFieldMask(inputEl, maskType) {
+            if (!inputEl) return;
+            const formatFn = maskType === 'cnpj' ? maskCnpj : (maskType === 'phone' ? maskPhoneIntl : null);
+            if (!formatFn) return;
+            inputEl.value = formatFn(inputEl.value);
+            inputEl.addEventListener('input', () => { inputEl.value = formatFn(inputEl.value); });
+        }
+
+        function getMaskTypeForField(field) {
+            const norm = normalizeHeader(field);
+            if (/\bcnpj\b/.test(norm)) return 'cnpj';
+            if (/telefone|fone|celular|whatsapp|whats/.test(norm)) return 'phone';
+            return null;
+        }
+
+        function isAddressField(field) {
+            return /\bendereco\b|\blogradouro\b|\brua\b/.test(normalizeHeader(field));
+        }
+
+        let addressDebounceTimer = null;
+        let addressSearchSeq = 0;
+
+        function formatGeoSuggestion(item) {
+            const addr = item.address || {};
+            const road = addr.road || addr.pedestrian || addr.street || addr.residential || '';
+            const houseNumber = addr.house_number || '';
+            const suburb = addr.suburb || addr.neighbourhood || addr.quarter || '';
+            const city = addr.city || addr.town || addr.village || addr.municipality || '';
+            const state = addr.state_code || addr.state || '';
+            const postcode = addr.postcode || '';
+            const streetPart = road ? (houseNumber ? `${road}, ${houseNumber}` : road) : '';
+            const areaPart = [suburb, city, state].filter(Boolean).join(' - ');
+            return [streetPart, areaPart, postcode].filter(Boolean).join(', ') || item.display_name || '';
+        }
+
+        async function fetchAddressSuggestions(queryText, dropdownEl) {
+            const q = String(queryText || '').trim();
+            if (!dropdownEl) return;
+            if (q.length < 3) { dropdownEl.innerHTML = ''; dropdownEl.classList.add('hidden'); return; }
+            const seq = ++addressSearchSeq;
+            dropdownEl.classList.remove('hidden');
+            dropdownEl.innerHTML = `<div class="address-suggestion-status">Buscando endereços no mapa...</div>`;
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=5&q=${encodeURIComponent(q)}`;
+                const res = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const results = await res.json();
+                if (seq !== addressSearchSeq) return;
+                if (!Array.isArray(results) || !results.length) {
+                    dropdownEl.innerHTML = `<div class="address-suggestion-status">Nenhum endereço encontrado.</div>`;
+                    return;
+                }
+                dropdownEl.innerHTML = results.map((item, idx) => {
+                    const formatted = formatGeoSuggestion(item);
+                    const sub = item.display_name && item.display_name !== formatted ? item.display_name : '';
+                    return `<div class="address-suggestion-item" data-idx="${idx}"><div style="font-weight:600;">${escapeAttr(formatted)}</div>${sub ? `<div style="font-size:11px;color:#94a3b8;margin-top:2px;">${escapeAttr(sub)}</div>` : ''}</div>`;
+                }).join('');
+                Array.from(dropdownEl.querySelectorAll('.address-suggestion-item')).forEach((el, idx) => {
+                    el.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        const inputEl = dropdownEl.closest('.form-field')?.querySelector('input');
+                        if (inputEl) { inputEl.value = formatGeoSuggestion(results[idx]); inputEl.dispatchEvent(new Event('change')); }
+                        dropdownEl.innerHTML = ''; dropdownEl.classList.add('hidden');
+                    });
+                });
+            } catch (err) {
+                if (seq !== addressSearchSeq) return;
+                dropdownEl.innerHTML = `<div class="address-suggestion-status">Não foi possível consultar endereços agora.</div>`;
+            }
+        }
+
+        function attachAddressAutocomplete(inputEl, dropdownEl, lookupBtnEl) {
+            if (!inputEl || !dropdownEl) return;
+            inputEl.addEventListener('input', () => {
+                clearTimeout(addressDebounceTimer);
+                addressDebounceTimer = setTimeout(() => fetchAddressSuggestions(inputEl.value, dropdownEl), 350);
+            });
+            inputEl.addEventListener('focus', () => { if (String(inputEl.value || '').trim().length >= 3) fetchAddressSuggestions(inputEl.value, dropdownEl); });
+            inputEl.addEventListener('blur', () => setTimeout(() => dropdownEl.classList.add('hidden'), 180));
+            if (lookupBtnEl) lookupBtnEl.addEventListener('click', () => { fetchAddressSuggestions(inputEl.value, dropdownEl); inputEl.focus(); });
+        }
+
+        const DDD_TO_UF = {
+            '11':'SP','12':'SP','13':'SP','14':'SP','15':'SP','16':'SP','17':'SP','18':'SP','19':'SP',
+            '21':'RJ','22':'RJ','24':'RJ','27':'ES','28':'ES',
+            '31':'MG','32':'MG','33':'MG','34':'MG','35':'MG','37':'MG','38':'MG',
+            '41':'PR','42':'PR','43':'PR','44':'PR','45':'PR','46':'PR','47':'SC','48':'SC','49':'SC',
+            '51':'RS','53':'RS','54':'RS','55':'RS','61':'DF','62':'GO','64':'GO','63':'TO',
+            '65':'MT','66':'MT','67':'MS','68':'AC','69':'RO',
+            '71':'BA','73':'BA','74':'BA','75':'BA','77':'BA','79':'SE',
+            '81':'PE','87':'PE','82':'AL','83':'PB','84':'RN','85':'CE','88':'CE','86':'PI','89':'PI',
+            '91':'PA','93':'PA','94':'PA','92':'AM','97':'AM','95':'RR','96':'AP','98':'MA','99':'MA'
+        };
+
+        const UF_NAMES = {
+            'AC':'Acre','AL':'Alagoas','AP':'Amapá','AM':'Amazonas','BA':'Bahia','CE':'Ceará','DF':'Distrito Federal',
+            'ES':'Espírito Santo','GO':'Goiás','MA':'Maranhão','MT':'Mato Grosso','MS':'Mato Grosso do Sul',
+            'MG':'Minas Gerais','PA':'Pará','PB':'Paraíba','PR':'Paraná','PE':'Pernambuco','PI':'Piauí',
+            'RJ':'Rio de Janeiro','RN':'Rio Grande do Norte','RS':'Rio Grande do Sul','RO':'Rondônia',
+            'RR':'Roraima','SC':'Santa Catarina','SP':'São Paulo','SE':'Sergipe','TO':'Tocantins'
+        };
+
+        let allData = {}, currentTab = 'dashboard', activeStatusFilter = null, activeYearFilter = String(new Date().getFullYear());
+        let activeMonthKey = null, statusColors = {}, chartStatus = null, chartValores = null, chartForecast12m = null;
+        let forecastBuckets = [], currentBarOpps = [], currentTableRows = [], editingRowIndex = null, editingFields = [];
+        let sideContactFields = [], hasSideContactPanel = false, recordModalMode = 'edit', modalTargetSheet = null;
+        let detailClientName = '', selectedCompanyName = '';
+
+        const fmtBRL = (n) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+        const parseNum = (v) => typeof v === 'number' ? v : (!v ? 0 : (parseFloat(String(v).replace(/[^\d.,-]/g, '').replace(',', '.')) || 0));
+        const isCurrencyHeader = (h) => /valor|total|preço|preco|custo|ticket|despesa/i.test(String(h));
+        const isStatusHeader = (h) => /^status$/i.test(String(h).trim());
+        const isSiteHeader = (h) => /^site$/i.test(String(h).trim());
+        const normalizeHeader = (h) => String(h || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const isDateHeader = (h) => /\b(data|dt)\b|criacao|fechamento|vencimento|pagamento/i.test(normalizeHeader(h));
+        const isHiddenColumn = (h) => ['_rowindex','idopp','idempresa','id empresa','idcontato','id contato','idleadpago','id lead pago','idleadfeira','id lead feira','previsao fechamento','previsao de fechamento'].includes(normalizeHeader(h));
+        const isOppCompanyIdField = (h, val, company) => {
+            const norm = normalizeHeader(h);
+            if (norm !== 'empresa' && norm !== 'cliente') return false;
+            const s = String(val ?? '').trim().toLowerCase();
+            if (!s) return false;
+            if (company && getCompanyRowId(company).toLowerCase() === s) return true;
+            return /^[a-f0-9]{6,12}$/i.test(s);
+        };
+
+        function getCompanyRowName(emp) {
+            if (!emp || typeof emp !== 'object') return '';
+            const direct = emp["EMPRESA"] ?? emp["Empresa"] ?? emp["empresa"] ?? emp["Nome"] ?? emp["nome"] ?? emp["Cliente"] ?? emp["cliente"];
+            if (direct && String(direct).trim()) return String(direct).trim();
+            const key = Object.keys(emp).find(k => /empresa|cliente|fantasia|razao/i.test(normalizeHeader(k)));
+            return key ? String(emp[key] ?? '').trim() : '';
+        }
+
+        function getCompanyRowId(emp) {
+            if (!emp || typeof emp !== 'object') return '';
+            const direct = emp["IDEMPRESA"] ?? emp["IdEmpresa"] ?? emp["idEmpresa"] ?? emp["ID"] ?? emp["Id"] ?? emp["id"];
+            if (direct && String(direct).trim()) return String(direct).trim();
+            const key = Object.keys(emp).find(k => /^id/i.test(normalizeHeader(k)));
+            return key ? String(emp[key] ?? '').trim() : '';
+        }
+
+        function resolveCompanyName(rawValue) {
+            const raw = String(rawValue ?? '').trim();
+            if (!raw) return '';
+            const target = raw.toLowerCase();
+            for (const emp of getSheetData('Empresas')) {
+                const nome = getCompanyRowName(emp);
+                if (!nome) continue;
+                if (nome.toLowerCase() === target) return nome;
+                if (Object.keys(emp).some(k => String(emp[k] ?? '').trim().toLowerCase() === target)) return nome;
+            }
+            const map = getCompanyMap();
+            return map[raw] || map[target] || raw;
+        }
+
+        function getEntityConfig(sheetName) {
+            const norm = normalizeHeader(sheetName).replace(/[^a-z0-9]/g, '');
+            const map = {
+                empresas: { btnLabel: '+ Nova Empresa', createTitle: 'Nova Empresa', editTitle: 'Editar Empresa', createBtn: 'Criar Empresa', fallbackCols: ['Empresa','CNPJ','Telefone','Site','Endereço'] },
+                contatos: { btnLabel: '+ Novo Contato', createTitle: 'Novo Contato', editTitle: 'Editar Contato', createBtn: 'Criar Contato', fallbackCols: ['Empresa','Nome','Telefone','Email','Cartão de Visita'] },
+                oportunidades: { btnLabel: '+ Nova Oportunidade', createTitle: 'Nova Oportunidade', editTitle: 'Editar Oportunidade', createBtn: 'Criar Oportunidade', fallbackCols: ['Empresa','Nome','Data Criação','Oportunidade','Valor','Fechamento','Status','Observações'] },
+                leadsfeira: { btnLabel: '+ Novo Lead Feira', createTitle: 'Novo Lead Feira', editTitle: 'Editar Lead Feira', createBtn: 'Criar Lead Feira', fallbackCols: ['Data','Nome','Empresa','Telefone','Email','Produto','Observações'] },
+                leadpagos: { btnLabel: '+ Novo Lead Pago', createTitle: 'Novo Lead Pago', editTitle: 'Editar Lead Pago', createBtn: 'Criar Lead Pago', fallbackCols: ['Data','Nome','Telefone','Email','Produto','Observações'] }
+            };
+            return map[norm] || null;
+        }
+
+        const isPaidLeadsSheet = (s) => ['leadpagos','leadspagos'].includes(normalizeHeader(s).replace(/[^a-z0-9]/g, ''));
+        const isContactsSheet = (s) => ['contatos','contato'].includes(normalizeHeader(s).replace(/[^a-z0-9]/g, ''));
+        const isCompaniesSheet = (s) => ['empresas','empresa'].includes(normalizeHeader(s).replace(/[^a-z0-9]/g, ''));
+        const isCrudSheet = (s) => Boolean(getEntityConfig(s));
+
+        function getCompanyIdByName(name) {
+            const t = String(name || '').trim().toLowerCase();
+            if (!t) return '';
+            for (const emp of getSheetData('Empresas')) {
+                if (getCompanyRowName(emp).toLowerCase() === t) return getCompanyRowId(emp) || '';
+            }
+            return '';
+        }
+
+        function getRegisteredCompanies() {
+            const names = [], seen = new Set();
+            getSheetData('Empresas').forEach(emp => {
+                const nome = getCompanyRowName(emp);
+                if (nome && !seen.has(nome.toLowerCase())) { seen.add(nome.toLowerCase()); names.push(nome); }
+            });
+            return names;
+        }
+
+        function getTodayIsoDate() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        }
+
+        function toIsoDateInput(val) {
+            if (!val) return '';
+            if (val instanceof Date && Number.isFinite(val.getTime())) return `${val.getFullYear()}-${String(val.getMonth()+1).padStart(2,'0')}-${String(val.getDate()).padStart(2,'0')}`;
+            const str = String(val).trim();
+            const iso = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+            const br = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+            if (br) { let y = parseInt(br[3],10); if (y<100) y+=2000; return `${String(y).padStart(4,'0')}-${br[2].padStart(2,'0')}-${br[1].padStart(2,'0')}`; }
+            return '';
+        }
+
+        function fromIsoDateInput(isoVal, rawVal) {
+            const m = String(isoVal || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!m) return String(isoVal || '').trim();
+            return /^\d{4}-\d{2}-\d{2}/.test(String(rawVal || '').trim()) ? `${m[1]}-${m[2]}-${m[3]}` : `${m[3]}/${m[2]}/${m[1]}`;
+        }
+
+        function getSheetKey(s) {
+            if (allData[s]) return s;
+            const t = normalizeHeader(s).replace(/[^a-z0-9]/g, '');
+            return Object.keys(allData).find(k => normalizeHeader(k).replace(/[^a-z0-9]/g, '') === t) || s;
+        }
+        const getSheetData = (s) => allData[getSheetKey(s)] || [];
+        const getProductValue = (r) => { const k = Object.keys(r||{}).find(x => /produto/i.test(normalizeHeader(x))); return k ? String(r[k]??'').trim() : ''; };
+        const getPhoneValue = (r) => { const k = Object.keys(r||{}).find(x => /telefone|fone|celular|whatsapp|whats|ddd/i.test(normalizeHeader(x))); return k ? String(r[k]??'').replace(/^'+/,'').trim() : ''; };
+        const getAddressValue = (r) => { const k = Object.keys(r||{}).find(x => /endereco|logradouro|cidade|uf|estado/i.test(normalizeHeader(x))); return k ? String(r[k]??'').trim() : ''; };
+
+        function extractStateFromPhone(phoneRaw) {
+            const raw = String(phoneRaw || '').replace(/^'+/, '').trim();
+            if (!raw) return null;
+            const pm = raw.match(/\(\s*0?(\d{2})\s*\)/);
+            let ddd = pm ? pm[1] : '';
+            if (!ddd) {
+                let d = raw.replace(/\D/g, '');
+                if (d.startsWith('00')) d = d.slice(2);
+                if (d.startsWith('55') && d.length >= 12) d = d.slice(2);
+                if (d.length >= 10) ddd = d.slice(0, 2);
+            }
+            return (ddd && DDD_TO_UF[ddd]) ? DDD_TO_UF[ddd] : null;
+        }
+
+        function extractStateFromAddress(addrRaw) {
+            const raw = String(addrRaw || '').trim();
+            if (!raw) return null;
+            const norm = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            for (const [uf, name] of Object.entries(UF_NAMES)) {
+                if (norm.includes(name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return uf;
+            }
+            const codes = Object.keys(UF_NAMES).join('|');
+            const m = raw.match(new RegExp(`(?:[-,/]\\s*)(${codes})(?:\\b|\\s|$)`, 'i')) || raw.match(new RegExp(`\\b(${codes})\\s*$`, 'i'));
+            return m ? m[1].toUpperCase() : null;
+        }
+
+        function getRowState(row, sheetName) {
+            if (isCompaniesSheet(sheetName)) {
+                const dk = Object.keys(row || {}).find(k => /^estado$|^uf$/i.test(normalizeHeader(k)));
+                if (dk && row[dk]) { const u = extractStateFromAddress(row[dk]); if (u) return u; }
+                const au = extractStateFromAddress(getAddressValue(row));
+                if (au) return au;
+            }
+            return extractStateFromPhone(getPhoneValue(row));
+        }
+
+        function parseDateValue(raw) {
+            if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+            if (raw instanceof Date) return Number.isFinite(raw.getTime()) ? raw.getTime() : null;
+            const str = String(raw).trim();
+            const br = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+            if (br) { let y = parseInt(br[3],10); if (y<100) y+=2000; const t = new Date(y, parseInt(br[2],10)-1, parseInt(br[1],10), parseInt(br[4]||'0',10), parseInt(br[5]||'0',10), parseInt(br[6]||'0',10)).getTime(); return Number.isFinite(t) ? t : null; }
+            const iso = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (iso) { const t = new Date(parseInt(iso[1],10), parseInt(iso[2],10)-1, parseInt(iso[3],10), parseInt(iso[4]||'0',10), parseInt(iso[5]||'0',10), parseInt(iso[6]||'0',10)).getTime(); return Number.isFinite(t) ? t : null; }
+            const p = Date.parse(str);
+            return Number.isFinite(p) ? p : null;
+        }
+
+        const getClosingDateValue = (o) => { const k = Object.keys(o||{}).find(x => /fechamento/i.test(normalizeHeader(x)) && !/previsao/i.test(normalizeHeader(x))); return parseDateValue(k ? o[k] : (o?.Fechamento ?? o?.fechamento ?? '')); };
+        const getForecastDateValue = (o) => { const k = Object.keys(o||{}).find(x => /previsao/i.test(normalizeHeader(x))); const ts = k ? parseDateValue(o[k]) : null; return ts !== null ? ts : getClosingDateValue(o); };
+        const getOppYear = (o) => { const ts = getClosingDateValue(o); return ts === null ? null : String(new Date(ts).getFullYear()); };
+        const getMonthInfo = (o) => { const ts = getClosingDateValue(o); if (ts === null) return { key: 'sem-data', label: 'Sem data' }; const d = new Date(ts); return { key: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`, label: `${MONTHS_PT[d.getMonth()]}/${d.getFullYear()}` }; };
+        const getOppStatus = (o) => String(o?.Status || o?.status || o?.STATUS || 'Outros').trim() || 'Outros';
+        const getStageWeight = (st) => { const n = normalizeHeader(st); if (n.includes('vencid')||n.includes('ganh')) return 1; if (n.includes('perdid')||n.includes('cancel')) return 0; for (const [k,w] of Object.entries(STAGE_WEIGHTS)) if (n.includes(k)) return w; return 0.4; };
+
+        function renderForecast12Months() {
+            if (!window.Chart) return;
+            const canvas = document.getElementById('chartForecast12m');
+            if (!canvas) return;
+            const mode = document.getElementById('forecastModeSelect')?.value || 'raw';
+            const now = new Date(), buckets = [], bucketMap = new Map();
+            for (let i = 0; i < 12; i++) {
+                const d = new Date(now.getFullYear(), now.getMonth() + 1 + i, 1);
+                const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+                const b = { key, label: `${MONTHS_PT[d.getMonth()]}/${d.getFullYear()}`, rawTotal: 0, weightedTotal: 0, count: 0, opps: [] };
+                buckets.push(b); bucketMap.set(key, b);
+            }
+            (allData["Oportunidades"] || []).forEach(opp => {
+                const st = getOppStatus(opp), n = normalizeHeader(st);
+                if (n.includes('vencid')||n.includes('perdid')||n.includes('cancel')) return;
+                const ts = getForecastDateValue(opp); if (ts === null) return;
+                const dt = new Date(ts), b = bucketMap.get(`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`);
+                if (!b) return;
+                const val = parseNum(opp.Valor || opp.valor);
+                b.rawTotal += val; b.weightedTotal += val * getStageWeight(st); b.count += 1; b.opps.push(opp);
+            });
+            forecastBuckets = buckets;
+            document.getElementById('forecast-subtitle').textContent = `Pipeline aberto por mês previsto • ${buckets[0].label} a ${buckets[11].label}`;
+            document.getElementById('forecast-total-value').textContent = fmtBRL(buckets.reduce((s,b) => s + (mode==='weighted'?b.weightedTotal:b.rawTotal), 0));
+            document.getElementById('forecast-total-count').textContent = buckets.reduce((s,b) => s + b.count, 0);
+            if (chartForecast12m) chartForecast12m.destroy();
+            chartForecast12m = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: { labels: buckets.map(b => b.label), datasets: [{ data: buckets.map(b => mode==='weighted'?b.weightedTotal:b.rawTotal), backgroundColor: '#38bdf8', hoverBackgroundColor: '#22c55e', borderRadius: 6 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => { const b = forecastBuckets[ctx.dataIndex]; return `${fmtBRL(ctx.parsed.y||0)} (${b?b.count:0} oport.)`; } } } },
+                    scales: { x: { ticks: { color: '#cbd5e1' } }, y: { ticks: { color: '#94a3b8', callback: (v) => v>=1000?`R$ ${(v/1000).toFixed(0)}k`:fmtBRL(v) } } },
+                    onClick: (_, els) => { const b = els.length ? forecastBuckets[els[0].index] : null; if (b && b.opps.length) showOpportunityDetails(b.opps[0]); }
+                }
+            });
+        }
+
+        function populateYearFilter() {
+            const select = document.getElementById('yearFilter'); if (!select) return;
+            const currentYear = String(new Date().getFullYear()), years = new Set([currentYear]);
+            (allData["Oportunidades"] || []).forEach(o => { const y = getOppYear(o); if (y) years.add(y); });
+            const sorted = Array.from(years).sort((a,b) => Number(b) - Number(a));
+            select.innerHTML = `<option value="all">Todos os anos</option>` + sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+            if (activeYearFilter !== 'all' && !years.has(activeYearFilter)) activeYearFilter = currentYear;
+            select.value = activeYearFilter;
+        }
+
+        function populateTableFilters(rows, sheetName) {
+            const prodSelect = document.getElementById('leadProductFilter'), stateSelect = document.getElementById('leadStateFilter');
+            if (!prodSelect || !stateSelect) return;
+            const isLeadsTab = isPaidLeadsSheet(sheetName), prevProd = prodSelect.value || 'all', prevState = stateSelect.value || 'all';
+            const products = new Set(), states = new Set();
+            rows.forEach(r => { if (isLeadsTab && getProductValue(r)) products.add(getProductValue(r)); const uf = getRowState(r, sheetName); if (uf) states.add(uf); });
+            if (isLeadsTab) {
+                prodSelect.innerHTML = `<option value="all">Todos os produtos</option>` + Array.from(products).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(p=>`<option value="${encodeURIComponent(p)}">${p}</option>`).join('');
+                prodSelect.value = Array.from(prodSelect.options).some(o=>o.value===prevProd) ? prevProd : 'all';
+            }
+            stateSelect.innerHTML = `<option value="all">Todos os estados</option>` + Array.from(states).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(uf=>`<option value="${uf}">${uf} — ${UF_NAMES[uf]||uf}</option>`).join('');
+            stateSelect.value = Array.from(stateSelect.options).some(o=>o.value===prevState) ? prevState : 'all';
+        }
+
+        function updateDashboardSubtitle() {
+            const parts = [];
+            if (activeYearFilter !== 'all') parts.push(`Ano: ${activeYearFilter}`);
+            if (activeStatusFilter) parts.push(`Status: ${activeStatusFilter}`);
+            document.getElementById('dashboard-subtitle').textContent = parts.length ? parts.join(' • ') : 'Todas as negociações';
+            document.getElementById('btn-clear-filter').classList.toggle('hidden', !(activeStatusFilter || activeMonthKey || activeYearFilter !== String(new Date().getFullYear())));
+        }
+
+        function ensureStatusColors() {
+            const counts = {}, allCounts = {};
+            (allData["Oportunidades"] || []).forEach(o => {
+                const st = getOppStatus(o);
+                allCounts[st] = (allCounts[st] || 0) + 1;
+                if (activeYearFilter === 'all' || getOppYear(o) === activeYearFilter) counts[st] = (counts[st] || 0) + 1;
+            });
+            statusColors = {};
+            Object.keys(allCounts).forEach((st,i) => { statusColors[st] = PALETTE[i % PALETTE.length]; });
+            return counts;
+        }
+
+        const renderStatusBadge = (val) => { const t = String(val??'').trim(); if (!t) return ''; ensureStatusColors(); const c = statusColors[t]||'#64748b'; return `<span class="status-badge" style="background:${c}22;border-color:${c}66;color:#f8fafc;"><span class="status-dot" style="background:${c};"></span>${t}</span>`; };
+        const renderSiteLink = (val) => { const r = String(val??'').trim(); if (!r||r==='—') return r; return `<a href="${/^https?:\/\//i.test(r)?r:`https://${r}`}" target="_blank" rel="noopener noreferrer" class="site-link" onclick="event.stopPropagation();">${r}</a>`; };
+        const formatCell = (h, v) => { if (v===undefined||v===null||String(v).trim()==='') return ''; if (isStatusHeader(h)) return renderStatusBadge(v); if (isSiteHeader(h)) return renderSiteLink(v); if (getMaskTypeForField(h)==='phone') return maskPhoneIntl(v); if (isCurrencyHeader(h)) return fmtBRL(parseNum(v)); return v; };
+        const setStatusBanner = (msg) => { const el = document.getElementById('status-banner'); if (el) el.textContent = msg; };
+        const refreshIcons = () => { try { if (window.lucide?.createIcons) window.lucide.createIcons(); } catch (e) {} };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshIcons();
+            fetchDataFromGoogleSheet(false);
+        });
+
+        async function fetchDataFromGoogleSheet(showAlert) {
+            if (!Object.keys(allData).length) {
+                try {
+                    const cached = localStorage.getItem(CACHE_KEY);
+                    if (cached) {
+                        allData = JSON.parse(cached);
+                        populateYearFilter(); ensureStatusColors(); renderDashboard();
+                        setStatusBanner("Exibindo cache local • sincronizando...");
+                    }
+                } catch (e) {}
+            }
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+            setStatusBanner("Carregando dados da planilha...");
+            try {
+                const res = await fetch(`${API_URL}?t=${Date.now()}`, { method: 'GET', redirect: 'follow', signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                if (!json || typeof json !== 'object') throw new Error("Resposta inválida");
+                allData = json;
+                try { localStorage.setItem(CACHE_KEY, JSON.stringify(json)); } catch (e) {}
+                populateYearFilter(); ensureStatusColors();
+                setStatusBanner(`Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
+                if (currentTab === 'dashboard') renderDashboard();
+                else if (currentTab === 'mapa') renderMapCompanyList();
+                else renderTable(currentTab);
+                if (showAlert) alert("Dados carregados com sucesso!");
+            } catch (err) {
+                clearTimeout(timeoutId);
+                const msg = err.name === 'AbortError' ? "Tempo esgotado (15s) ao conectar na planilha" : `Erro ao carregar: ${err.message}`;
+                setStatusBanner(msg);
+                if (showAlert) alert(msg);
+            }
+        }
+
+        function closeOppDetail() { document.getElementById('dashboard-opp-detail')?.classList.add('hidden'); detailClientName = ''; }
+        function findCompanyForOpportunity(opp) {
+            const ref = String(opp.Empresa || opp.empresa || opp.EMPRESA || opp.Cliente || opp.IDEMPRESA || opp.IdEmpresa || '').trim().toLowerCase();
+            if (!ref) return null;
+            return getSheetData('Empresas').find(emp => getCompanyRowName(emp).toLowerCase() === ref || Object.keys(emp).some(k => String(emp[k]??'').trim().toLowerCase() === ref)) || null;
+        }
+
+        function showOpportunityDetails(opp) {
+            const panel = document.getElementById('dashboard-opp-detail'); if (!panel || !opp) return;
+            const company = findCompanyForOpportunity(opp);
+            const rawClient = String(opp.Empresa || opp.empresa || opp.EMPRESA || opp.Cliente || 'Cliente').trim();
+            const clientName = company ? (getCompanyRowName(company) || rawClient) : (resolveCompanyName(rawClient) || rawClient);
+            detailClientName = clientName;
+            document.getElementById('detail-opp-title').textContent = clientName || 'Oportunidade';
+            document.getElementById('detail-opp-subtitle').textContent = opp.Oportunidade ? `Oportunidade: ${opp.Oportunidade}` : 'Detalhes da conta e negociação';
+            const btnAdd = document.getElementById('btnDetailAddContact');
+            if (btnAdd) { btnAdd.classList.toggle('hidden', !clientName); if (clientName) btnAdd.textContent = `+ Cadastrar Contato (${clientName})`; }
+            const oppHeaders = Object.keys(opp).filter(k => !isHiddenColumn(k) && !isOppCompanyIdField(k, opp[k], company));
+            document.getElementById('detail-opp-fields').innerHTML = oppHeaders.map(h => `<div class="kv-box"><div class="kv-label">${h}</div><div class="kv-val">${formatCell(h, opp[h]??'—')||'—'}</div></div>`).join('');
+            document.getElementById('detail-client-fields').innerHTML = company
+                ? Object.keys(company).filter(k=>!isHiddenColumn(k)).map(h=>`<div class="kv-box"><div class="kv-label">${h}</div><div class="kv-val">${formatCell(h,company[h]??'—')||'—'}</div></div>`).join('')
+                : `<div class="kv-box"><div class="kv-label">Cliente</div><div class="kv-val">${clientName||'—'}</div></div>`;
+            const addr = company ? String(company.ENDEREÇO || company.Endereço || company.Endereco || company.endereço || '').trim() : '';
+            const mapAddr = document.getElementById('detail-map-address'), mapFrame = document.getElementById('detail-map-frame'), mapLink = document.getElementById('detail-map-link');
+            if (addr) {
+                const q = encodeURIComponent(`${clientName}, ${addr}`);
+                mapAddr.textContent = `${clientName} — ${addr}`; mapFrame.src = `https://maps.google.com/maps?q=${q}&t=m&z=17&output=embed`;
+                mapLink.href = `https://www.google.com/maps/search/?api=1&query=${q}`; mapLink.classList.remove('hidden');
+            } else { mapAddr.textContent = `${clientName} — Sem endereço cadastrado`; mapFrame.src = 'about:blank'; mapLink.classList.add('hidden'); }
+            panel.classList.remove('hidden');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function openCreateContactForCompany(companyName) {
+            const targetSheet = getSheetKey('Contatos'), cfg = getEntityConfig('Contatos'); if (!cfg) return;
+            modalTargetSheet = targetSheet; recordModalMode = 'create'; editingRowIndex = null;
+            document.getElementById('recordModalTitle').textContent = cfg.createTitle;
+            document.getElementById('recordModalSubtitle').textContent = companyName ? `Novo contato para: ${companyName}` : `Preencha os dados e clique em ${cfg.createBtn}`;
+            document.getElementById('btnSaveRecord').textContent = cfg.createBtn;
+            renderRecordModalFields({}, true, targetSheet, getSheetData('Contatos'), companyName || null, false);
+            document.getElementById('editRecordModal').classList.remove('hidden');
+        }
+        const openCreateContactForDetailClient = () => openCreateContactForCompany(detailClientName);
+        const openCreateContactForSelectedCompany = () => openCreateContactForCompany(selectedCompanyName);
+
+        function closeCompanyDetailPanels() {
+            document.getElementById('company-opportunities-panel').classList.add('hidden');
+            document.getElementById('company-detail-grid').classList.add('hidden');
+            const f = document.getElementById('companyDetailMapFrame'); if (f) f.src = 'about:blank';
+            document.getElementById('companyDetailMapLink')?.classList.add('hidden');
+            selectedCompanyName = '';
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            toggleSidebar(false);
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`nav-${tab}`)?.classList.add('active');
+            const mobileTitle = document.getElementById('mobileHeaderTitle');
+            if (mobileTitle) mobileTitle.textContent = tab === 'dashboard' ? 'Dashboard' : (tab === 'mapa' ? 'Mapa de Empresas' : tab);
+            closeOppDetail(); closeCompanyDetailPanels();
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-mapa').classList.add('hidden');
+            document.getElementById('view-table').classList.add('hidden');
+            const btnNew = document.getElementById('btnNewRecord'), prod = document.getElementById('leadProductFilter'), state = document.getElementById('leadStateFilter');
+            const cfg = getEntityConfig(tab), isLeads = isPaidLeadsSheet(tab), showState = isLeads || isCompaniesSheet(tab);
+            btnNew?.classList.toggle('hidden', !cfg); if (cfg && btnNew) btnNew.textContent = cfg.btnLabel;
+            prod?.classList.toggle('hidden', !isLeads); if (!isLeads && prod) prod.value = 'all';
+            state?.classList.toggle('hidden', !showState); if (state) state.value = 'all';
+            if (tab === 'dashboard') { document.getElementById('view-dashboard').classList.remove('hidden'); renderDashboard(); }
+            else if (tab === 'mapa') { document.getElementById('view-mapa').classList.remove('hidden'); renderMapCompanyList(); }
+            else {
+                document.getElementById('view-table').classList.remove('hidden');
+                document.getElementById('current-sheet-title').textContent = tab;
+                document.getElementById('table-hint').textContent = tab === 'Empresas' ? 'Clique para ver oportunidades, contatos e mapa • dê 2 cliques (ou clique em Editar) para alterar' : (cfg ? 'Dê 2 cliques na linha (ou clique em Editar) para alterar um registro' : 'Dados integrados ao Google Sheets');
+                document.getElementById('searchInput').value = '';
+                renderTable(tab);
+            }
+        }
+
+        function renderMapCompanyList() {
+            const container = document.getElementById('mapCompanyList'), search = (document.getElementById('mapListSearch').value || '').toLowerCase();
+            container.innerHTML = '';
+            const filtered = getSheetData('Empresas').filter(emp => getCompanyRowName(emp).toLowerCase().includes(search) || String(emp.ENDEREÇO||emp.Endereço||emp.Endereco||'').toLowerCase().includes(search));
+            if (!filtered.length) { container.innerHTML = `<p class="page-subtitle" style="text-align:center;">Nenhuma empresa encontrada</p>`; return; }
+            filtered.forEach((emp, idx) => {
+                const name = getCompanyRowName(emp) || `Empresa ${idx+1}`, addr = emp.ENDEREÇO || emp.Endereço || emp.Endereco || 'Sem endereço';
+                if (idx === 0) loadGoogleMapForAddress(name, addr);
+                const card = document.createElement('div'); card.className = 'map-item';
+                card.innerHTML = `<div style="font-size:12px;font-weight:700;color:#fff;">${name}</div><div style="font-size:11px;color:#94a3b8;margin-top:2px;">${addr}</div>`;
+                card.onclick = () => loadGoogleMapForAddress(name, addr);
+                container.appendChild(card);
+            });
+        }
+
+        function loadGoogleMapForAddress(name, addr) {
+            document.getElementById('activeMapTitle').textContent = `${name} - ${addr}`;
+            const q = encodeURIComponent(`${name}, ${addr}`);
+            document.getElementById('googleMapFrame').src = `https://maps.google.com/maps?q=${q}&t=m&z=17&output=embed`;
+            const link = document.getElementById('activeMapExternalLink'); link.href = `https://www.google.com/maps/search/?api=1&query=${q}`; link.classList.remove('hidden');
+        }
+
+        function setYearFilter(yr) { activeYearFilter = yr || 'all'; activeMonthKey = null; closeOppDetail(); renderDashboard(); }
+        function setStatusFilter(st) { activeStatusFilter = activeStatusFilter === st ? null : st; activeMonthKey = null; closeOppDetail(); renderDashboard(); }
+        function clearAllFilters() { activeStatusFilter = null; activeMonthKey = null; activeYearFilter = String(new Date().getFullYear()); const s = document.getElementById('yearFilter'); if (s) s.value = activeYearFilter; closeOppDetail(); renderDashboard(); }
+        function toggleMonthFilter(k) { activeMonthKey = activeMonthKey === k ? null : k; closeOppDetail(); renderDashboard(); }
+        function clearSelectedMonth() { if (!activeMonthKey) return; activeMonthKey = null; closeOppDetail(); renderDashboard(); }
+
+        function updateMonthKpi(visibleOpps, allSortedOpps) {
+            const card = document.getElementById('kpi-month-card'), label = document.getElementById('kpi-month-label'), valEl = document.getElementById('kpi-month-valor'), subEl = document.getElementById('kpi-month-sub');
+            if (!activeMonthKey) { card.classList.remove('month-highlight'); label.textContent = 'Total do Mês'; valEl.textContent = '—'; subEl.textContent = 'Selecione um mês para somar'; return; }
+            const sample = visibleOpps[0] || allSortedOpps.find(o => getMonthInfo(o).key === activeMonthKey);
+            card.classList.add('month-highlight');
+            label.textContent = `Total do Mês (${sample ? getMonthInfo(sample).label : activeMonthKey})`;
+            valEl.textContent = fmtBRL(visibleOpps.reduce((s,o) => s + parseNum(o.Valor||o.valor), 0));
+            subEl.textContent = `${visibleOpps.length} oportunidade(s) • clique para limpar`;
+        }
+
+        function computeMonthlyAverage(statusFilteredOpps) {
+            const now = new Date(), cy = now.getFullYear(), ty = activeYearFilter === 'all' ? cy : Number(activeYearFilter);
+            if (ty > cy) return { avg: 0, label: `Ano futuro (${ty})` };
+            const start = new Date(ty,0,1).getTime(), end = ty < cy ? new Date(ty,11,31,23,59,59,999).getTime() : new Date(cy,now.getMonth(),now.getDate(),23,59,59,999).getTime();
+            const months = ty < cy ? 12 : now.getMonth() + 1;
+            const total = statusFilteredOpps.filter(o => { const ts = getClosingDateValue(o); return ts !== null && ts >= start && ts <= end; }).reduce((s,o)=>s+parseNum(o.Valor||o.valor),0);
+            return { avg: months ? total/months : 0, label: ty === cy ? `Jan–${MONTHS_PT[now.getMonth()]}/${ty} (${months} meses)` : `Ano ${ty} (12 meses)` };
+        }
+
+        function getCompanyMap() {
+            const map = {};
+            getSheetData('Empresas').forEach(e => { const nome = getCompanyRowName(e); if (!nome) return; map[nome] = nome; map[nome.toLowerCase()] = nome; Object.keys(e).forEach(k => { const v = String(e[k]??'').trim(); if (v) { map[v] = nome; map[v.toLowerCase()] = nome; } }); });
+            return map;
+        }
+
+        function renderMonthStrip(sortedOpps) {
+            const strip = document.getElementById('month-summary-strip'); if (!strip) return;
+            if (!sortedOpps.length) { strip.innerHTML = `<span style="font-size:11px;color:#94a3b8;">Nenhuma oportunidade no período</span>`; return; }
+            const grouped = [], map = new Map();
+            sortedOpps.forEach(o => { const info = getMonthInfo(o); if (!map.has(info.key)) { const e = { key: info.key, label: info.label, count: 0 }; map.set(info.key, e); grouped.push(e); } map.get(info.key).count += 1; });
+            strip.innerHTML = grouped.map(g => `<button type="button" onclick="toggleMonthFilter('${g.key}')" class="month-pill ${activeMonthKey===g.key?'active':''}"><span>${g.label}</span><span class="month-count">${g.count}</span></button>`).join('');
+        }
+
+        function renderDashboard() {
+            if (!window.Chart) return;
+            updateDashboardSubtitle();
+            const yearFiltered = activeYearFilter === 'all' ? (allData["Oportunidades"]||[]) : (allData["Oportunidades"]||[]).filter(o => getOppYear(o) === activeYearFilter);
+            const statusFiltered = activeStatusFilter ? yearFiltered.filter(o => getOppStatus(o) === activeStatusFilter) : yearFiltered;
+            const sortedAll = [...statusFiltered].sort((a,b) => (getClosingDateValue(a)??Infinity) - (getClosingDateValue(b)??Infinity));
+            renderMonthStrip(sortedAll);
+            const visibleOpps = activeMonthKey ? sortedAll.filter(o => getMonthInfo(o).key === activeMonthKey) : sortedAll;
+            currentBarOpps = visibleOpps;
+            document.getElementById('kpi-total-valor').textContent = fmtBRL(visibleOpps.reduce((s,o)=>s+parseNum(o.Valor||o.valor),0));
+            document.getElementById('kpi-total-opps').textContent = visibleOpps.length;
+            const avg = computeMonthlyAverage(statusFiltered);
+            document.getElementById('kpi-ticket-medio').textContent = fmtBRL(avg.avg);
+            document.getElementById('kpi-ticket-sub').textContent = avg.label;
+            updateMonthKpi(visibleOpps, sortedAll);
+            const counts = ensureStatusColors(), labels = Object.keys(counts);
+            if (chartStatus) chartStatus.destroy();
+            if (chartValores) chartValores.destroy();
+            chartStatus = new Chart(document.getElementById('chartStatus').getContext('2d'), {
+                type: 'doughnut', data: { labels, datasets: [{ data: Object.values(counts), backgroundColor: labels.map(st=>statusColors[st]) }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12 }, onClick: (_,i)=>setStatusFilter(labels[i.index]) } }, onClick: (_,els)=>{ if (els.length) setStatusFilter(labels[els[0].index]); } }
+            });
+            const barColor = activeStatusFilter ? (statusColors[activeStatusFilter]||'#6366f1') : '#6366f1';
+            document.getElementById('chartValoresTitle').textContent = `${activeStatusFilter?`Oportunidades — ${activeStatusFilter}`:'Oportunidades'} (${visibleOpps.length}) • Data de Fechamento`;
+            chartValores = new Chart(document.getElementById('chartValores').getContext('2d'), {
+                type: 'bar',
+                data: { labels: visibleOpps.map(o => `${resolveCompanyName(o.Empresa||o.empresa||o.EMPRESA||o.Oportunidade||'Sem nome')} (${getMonthInfo(o).label})`), datasets: [{ data: visibleOpps.map(o=>parseNum(o.Valor||o.valor)), backgroundColor: barColor, borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } }, onClick: (_,els)=>{ if (els.length && currentBarOpps[els[0].index]) showOpportunityDetails(currentBarOpps[els[0].index]); } }
+            });
+            renderForecast12Months();
+        }
+
+        const escapeAttr = (v) => String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        function getSchemaColumns(sheetName, rowsOverride) {
+            const cfg = getEntityConfig(sheetName), rows = Array.isArray(rowsOverride) ? rowsOverride : getSheetData(sheetName);
+            return (rows.length && typeof rows[0] === 'object') ? Object.keys(rows[0]).filter(k=>normalizeHeader(k)!=='_rowindex') : (cfg ? cfg.fallbackCols : ['Nome','Observações']);
+        }
+        function toggleSideContactInputs() { const chk = document.getElementById('includeSideContact'); const en = !chk || chk.checked; sideContactFields.forEach((_,i)=>{ const el = document.getElementById(`side-contact-field-${i}`); if (el) el.disabled = !en; }); }
+
+        function renderSideContactPanel(show) {
+            const card = document.getElementById('recordModalCard'), layout = document.getElementById('recordModalLayout'), hdr = document.getElementById('recordMainHeader'), panel = document.getElementById('sideContactPanel'), fieldsEl = document.getElementById('sideContactFields');
+            hasSideContactPanel = Boolean(show);
+            card.classList.toggle('split-wide', hasSideContactPanel); layout.classList.toggle('has-side', hasSideContactPanel); hdr.classList.toggle('hidden', !hasSideContactPanel); panel.classList.toggle('hidden', !hasSideContactPanel);
+            if (!hasSideContactPanel) { sideContactFields = []; fieldsEl.innerHTML = ''; return; }
+            sideContactFields = getSchemaColumns('Contatos', getSheetData('Contatos')).filter(k => !isHiddenColumn(k) && !['empresa','cliente'].includes(normalizeHeader(k)));
+            const todayIso = getTodayIsoDate();
+            fieldsEl.innerHTML = sideContactFields.map((field,i) => {
+                const n = normalizeHeader(field), isDate = isDateHeader(field), isLong = !isDate && /obs|nota|coment|descri|mensag|hist/i.test(n), mask = !isDate && !isLong ? getMaskTypeForField(field) : null;
+                const inp = isDate ? `<input type="date" id="side-contact-field-${i}" data-is-date="1" value="${todayIso}">` : (isLong ? `<textarea id="side-contact-field-${i}"></textarea>` : `<input type="text" id="side-contact-field-${i}" ${mask?'inputmode="tel"':''}>`);
+                return `<div class="form-field" style="${isLong?'grid-column:1/-1;':''}"><label for="side-contact-field-${i}">${escapeAttr(field)}</label>${inp}</div>`;
+            }).join('');
+            sideContactFields.forEach((f,i)=>{ const m = getMaskTypeForField(f); if (m) applyFieldMask(document.getElementById(`side-contact-field-${i}`), m); });
+            toggleSideContactInputs();
+        }
+
+        function renderRecordModalFields(tpl, isCreate, sheetName, rowsOverride, preselectedCompany, showSideContact) {
+            const activeSheet = sheetName || modalTargetSheet || currentTab;
+            editingFields = getSchemaColumns(activeSheet, rowsOverride).filter(k=>!isHiddenColumn(k));
+            const fieldsEl = document.getElementById('recordModalFields'), feedback = document.getElementById('recordFeedback');
+            feedback.textContent = ''; feedback.style.color = '#94a3b8';
+            const todayIso = getTodayIsoDate(), isContact = isContactsSheet(activeSheet), companies = isContact ? getRegisteredCompanies() : [], lastComp = companies[companies.length-1] || '';
+            fieldsEl.innerHTML = editingFields.map((field,i) => {
+                const n = normalizeHeader(field), rawVal = isCreate ? '' : (tpl[field]??'');
+                const isCompSel = isContact && ['empresa','cliente'].includes(n), isDate = !isCompSel && isDateHeader(field), isAddr = !isCompSel && !isDate && isAddressField(field);
+                const isLong = !isCompSel && !isDate && !isAddr && (/obs|nota|coment|descri|mensag|hist/i.test(n) || String(rawVal).length > 80);
+                const mask = !isCompSel && !isDate && !isAddr && !isLong ? getMaskTypeForField(field) : null;
+                let inp;
+                if (isCompSel) {
+                    const chosen = isCreate ? (preselectedCompany||lastComp||'') : (resolveCompanyName(rawVal)||lastComp||'');
+                    const opts = [...companies]; if (chosen && !opts.some(c=>c.toLowerCase()===chosen.toLowerCase())) opts.unshift(chosen);
+                    inp = `<select id="edit-field-${i}">${opts.length ? opts.map(c=>`<option value="${escapeAttr(c)}" ${c.toLowerCase()===chosen.toLowerCase()?'selected':''}>${escapeAttr(c)}</option>`).join('') : '<option value="">Nenhuma empresa cadastrada</option>'}</select>`;
+                } else if (isDate) inp = `<input type="date" id="edit-field-${i}" data-is-date="1" data-raw-val="${escapeAttr(rawVal)}" value="${isCreate?todayIso:(toIsoDateInput(rawVal)||'')}">`;
+                else if (isAddr) inp = `<div class="address-input-row"><input type="text" id="edit-field-${i}" autocomplete="off" value="${escapeAttr(rawVal)}"><button type="button" id="geo-lookup-btn-${i}" class="btn-geo-lookup">Buscar</button></div><div id="geo-suggestions-${i}" class="address-suggestions hidden"></div>`;
+                else if (isLong) inp = `<textarea id="edit-field-${i}">${escapeAttr(rawVal)}</textarea>`;
+                else inp = `<input type="text" id="edit-field-${i}" ${mask==='cnpj'?'inputmode="numeric"':(mask==='phone'?'inputmode="tel"':'')} value="${escapeAttr(rawVal)}">`;
+                return `<div class="form-field" style="${(isLong||isAddr)?'grid-column:1/-1;':''}"><label for="edit-field-${i}">${escapeAttr(field)}</label>${inp}</div>`;
+            }).join('');
+            editingFields.forEach((f,i)=>{ const m = getMaskTypeForField(f); if (m) applyFieldMask(document.getElementById(`edit-field-${i}`), m); if (isAddressField(f)) attachAddressAutocomplete(document.getElementById(`edit-field-${i}`), document.getElementById(`geo-suggestions-${i}`), document.getElementById(`geo-lookup-btn-${i}`)); });
+            renderSideContactPanel(Boolean(showSideContact && isCreate && isCompaniesSheet(activeSheet)));
+        }
+
+        function openCreateRecordModal() {
+            const cfg = getEntityConfig(currentTab); if (!cfg) return;
+            modalTargetSheet = getSheetKey(currentTab); recordModalMode = 'create'; editingRowIndex = null;
+            const showSide = isCompaniesSheet(currentTab);
+            document.getElementById('recordModalTitle').textContent = cfg.createTitle;
+            document.getElementById('recordModalSubtitle').textContent = showSide ? 'Preencha os dados da empresa e, se desejar, já cadastre o contato ao lado' : `Preencha os dados e clique em ${cfg.createBtn}`;
+            document.getElementById('btnSaveRecord').textContent = cfg.createBtn;
+            renderRecordModalFields({}, true, modalTargetSheet, currentTableRows, null, showSide);
+            document.getElementById('editRecordModal').classList.remove('hidden');
+        }
+
+        function openEditRecordModal(rowIdx) {
+            const cfg = getEntityConfig(currentTab), row = currentTableRows[rowIdx]; if (!cfg || !row) return;
+            modalTargetSheet = getSheetKey(currentTab); recordModalMode = 'edit'; editingRowIndex = rowIdx;
+            document.getElementById('recordModalTitle').textContent = cfg.editTitle;
+            document.getElementById('btnSaveRecord').textContent = 'Salvar Alterações';
+            renderRecordModalFields(row, false, modalTargetSheet, currentTableRows, null, false);
+            document.getElementById('editRecordModal').classList.remove('hidden');
+        }
+
+        async function deleteRecordRow(rowIdx) {
+            const row = currentTableRows[rowIdx]; if (!row) return;
+            const sheetKey = getSheetKey(currentTab), label = String(row.EMPRESA||row.Empresa||row.Nome||row.Oportunidade||`Linha ${rowIdx+2}`).trim();
+            if (!confirm(`Deseja realmente deletar o registro "${label}" da aba "${currentTab}"?`)) return;
+            const list = allData[sheetKey]; if (Array.isArray(list)) allData[sheetKey] = list.filter(item => item !== row);
+            renderTable(currentTab);
+            try { await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'delete', sheet: sheetKey, rowIndex: row._rowIndex || rowIdx + 2, data: row }) }); } catch (e) {}
+        }
+
+        function closeRecordModal() { document.getElementById('editRecordModal').classList.add('hidden'); editingRowIndex = null; hasSideContactPanel = false; renderSideContactPanel(false); }
+
+        function buildSideContactPayload(companyData, companyId) {
+            if (!hasSideContactPanel || recordModalMode !== 'create') return null;
+            const chk = document.getElementById('includeSideContact'); if (chk && !chk.checked) return null;
+            const raw = {}; let meaningful = false;
+            sideContactFields.forEach((f,i)=>{ const el = document.getElementById(`side-contact-field-${i}`); if (!el) return; let v = el.dataset.isDate==='1' ? fromIsoDateInput(el.value,'') : String(el.value||'').trim(); if (getMaskTypeForField(f)==='phone') v = sanitizePhoneForSheet(v); raw[f]=v; if (v && !isDateHeader(f)) meaningful = true; });
+            if (!meaningful) return null;
+            const contactSheetKey = getSheetKey('Contatos'), cols = getSchemaColumns('Contatos', getSheetData('Contatos'));
+            const idCol = cols.find(c=>/^(idcontato|id contato)$/i.test(normalizeHeader(c))), empCol = cols.find(c=>/^(empresa|cliente)$/i.test(normalizeHeader(c)));
+            const row = {}; cols.forEach(c=>row[c]=''); Object.assign(row, raw);
+            const compName = String(companyData.EMPRESA||companyData.Empresa||companyData.Nome||'').trim();
+            if (empCol) row[empCol] = String(companyId || getCompanyIdByName(compName) || compName).trim();
+            if (idCol && !row[idCol]) row[idCol] = generateHex8();
+            return { contactSheetKey, newContactRow: row };
+        }
+
+        async function saveRecord(event) {
+            event.preventDefault();
+            const targetSheetName = modalTargetSheet || currentTab, sheetKey = getSheetKey(targetSheetName), sheetRows = getSheetData(targetSheetName);
+            const btn = document.getElementById('btnSaveRecord'); btn.disabled = true;
+            const updated = {};
+            editingFields.forEach((f,i)=>{ const el = document.getElementById(`edit-field-${i}`); if (!el) return; updated[f] = el.dataset.isDate==='1' ? fromIsoDateInput(el.value, el.dataset.rawVal) : (getMaskTypeForField(f)==='phone' ? sanitizePhoneForSheet(el.value) : el.value); });
+            if (isContactsSheet(targetSheetName)) Object.keys(updated).forEach(k=>{ if (['empresa','cliente'].includes(normalizeHeader(k))) { const id = getCompanyIdByName(updated[k]); if (id) updated[k] = id; } });
+            const cols = getSchemaColumns(targetSheetName, sheetRows), idCol = cols.find(c=>/^(idempresa|id empresa|idopp|idcontato|id contato|idleadpago|id lead pago|idleadfeira|id lead feira)$/i.test(normalizeHeader(c)));
+            let payload, sideBundle = null;
+            if (recordModalMode === 'create') {
+                const newRow = {}; cols.forEach(c=>newRow[c]=''); Object.assign(newRow, updated);
+                let gid = ''; if (idCol) { gid = String(newRow[idCol]||'').trim() || generateHex8(); newRow[idCol] = gid; }
+                if (!allData[sheetKey]) allData[sheetKey] = [];
+                newRow._rowIndex = allData[sheetKey].length + 2; allData[sheetKey].push(newRow);
+                if (isCompaniesSheet(targetSheetName)) {
+                    sideBundle = buildSideContactPayload(newRow, gid);
+                    if (sideBundle) { if (!allData[sideBundle.contactSheetKey]) allData[sideBundle.contactSheetKey] = []; sideBundle.newContactRow._rowIndex = allData[sideBundle.contactSheetKey].length + 2; allData[sideBundle.contactSheetKey].push(sideBundle.newContactRow); }
+                }
+                payload = { action: 'create', sheet: sheetKey, data: newRow };
+            } else {
+                const row = currentTableRows[editingRowIndex]; Object.assign(row, updated);
+                payload = { action: 'update', sheet: sheetKey, rowIndex: row._rowIndex || editingRowIndex + 2, data: updated };
+            }
+            try {
+                await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+                if (sideBundle) await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'create', sheet: sideBundle.contactSheetKey, data: sideBundle.newContactRow }) });
+                try { localStorage.setItem(CACHE_KEY, JSON.stringify(allData)); } catch (e) {}
+                if (currentTab === targetSheetName || getSheetKey(currentTab) === sheetKey) renderTable(currentTab);
+                if (selectedCompanyName && isCompaniesSheet(currentTab)) {
+                    const empRow = getSheetData('Empresas').find(e => getCompanyRowName(e).toLowerCase() === selectedCompanyName.toLowerCase());
+                    if (empRow) showCompanyOpportunities(empRow);
+                }
+                closeRecordModal();
+            } catch (e) {
+                document.getElementById('recordFeedback').textContent = 'Salvo na tela.';
+            } finally { btn.disabled = false; }
+        }
+
+        function renderTable(sheet) {
+            const rows = getSheetData(sheet); currentTableRows = rows;
+            const thead = document.getElementById('dynamicTableHeader'), tbody = document.getElementById('dynamicTableBody');
+            thead.innerHTML = ''; tbody.innerHTML = '';
+            const isLeads = isPaidLeadsSheet(sheet), isComp = isCompaniesSheet(sheet), showState = isLeads || isComp, canEdit = isCrudSheet(sheet);
+            if (showState) populateTableFilters(rows, sheet);
+            if (!rows.length) { tbody.innerHTML = `<tr><td style="text-align:center;color:#64748b;padding:24px;">Sem dados na aba "${sheet}".</td></tr>`; return; }
+            const base = Object.keys(rows[0]).filter(k=>!isHiddenColumn(k)), headers = [...base];
+            if (showState && !base.some(h=>/^estado$|^uf$/i.test(normalizeHeader(h)))) headers.push(isComp ? 'Estado (UF)' : 'Estado (DDD)');
+            if (canEdit) headers.push('Ações');
+            thead.innerHTML = `<tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+            rows.forEach((r, rowIdx) => {
+                const tr = document.createElement('tr'); if (sheet==='Empresas'||canEdit) tr.className = 'clickable-row';
+                const uf = getRowState(r, sheet);
+                tr.innerHTML = headers.map(h => {
+                    if (h==='Estado (DDD)'||h==='Estado (UF)') return `<td>${uf?`<span class="uf-badge">${uf}</span>`:'—'}</td>`;
+                    if (h==='Ações') return `<td><div class="action-btns"><button type="button" class="btn-edit-row" onclick="event.stopPropagation();openEditRecordModal(${rowIdx})">✏️ Editar</button><button type="button" class="btn-delete-row" onclick="event.stopPropagation();deleteRecordRow(${rowIdx})">🗑️ Deletar</button></div></td>`;
+                    const isEmpCol = (sheet==='Oportunidades'||isContactsSheet(sheet)) && /empresa|cliente/i.test(normalizeHeader(h));
+                    const shown = isEmpCol ? (resolveCompanyName(r[h]??'')||r[h]||'') : formatCell(h, r[h]??'');
+                    return `<td>${shown}</td>`;
+                }).join('');
+                if (sheet==='Empresas') tr.addEventListener('click', () => showCompanyOpportunities(r));
+                if (canEdit) tr.addEventListener('dblclick', () => openEditRecordModal(rowIdx));
+                tbody.appendChild(tr);
+            });
+            filterCurrentTable();
+        }
+
+        function getCompanyContacts(companyRow) {
+            const nome = getCompanyRowName(companyRow) || 'Conta', id = getCompanyRowId(companyRow).toLowerCase(), nl = nome.toLowerCase();
+            return getSheetData('Contatos').filter(c => {
+                const ref = String(c.Empresa||c.empresa||c.EMPRESA||c.Cliente||c.IDEMPRESA||c.IdEmpresa||'').trim().toLowerCase();
+                return (id && ref === id) || (nl && (ref === nl || resolveCompanyName(ref).toLowerCase() === nl));
+            });
+        }
+
+        function renderCompanyContacts(companyRow, companyName) {
+            const listEl = document.getElementById('companyContactsList'), contacts = getCompanyContacts(companyRow);
+            document.getElementById('company-contacts-summary').textContent = `${contacts.length} contato(s) vinculado(s) a ${companyName}`;
+            if (!contacts.length) { listEl.innerHTML = `<div style="text-align:center;color:#64748b;padding:28px 12px;font-size:13px;">Nenhum contato cadastrado para esta empresa.</div>`; return; }
+            listEl.innerHTML = contacts.map(c => {
+                const nome = String(c.Nome||c.nome||c.NOME||'Contato sem nome').trim(), phone = getPhoneValue(c) ? maskPhoneIntl(getPhoneValue(c)) : '';
+                const emailKey = Object.keys(c).find(k=>/email|e-mail/i.test(normalizeHeader(k))), email = emailKey ? String(c[emailKey]??'').trim() : '';
+                return `<div class="contact-item"><div class="contact-name">${escapeAttr(nome)}</div><div class="contact-meta">${phone?`<span>📞 ${escapeAttr(phone)}</span>`:''}${email?`<span>✉️ ${escapeAttr(email)}</span>`:''}</div></div>`;
+            }).join('');
+        }
+
+        function renderCompanyDetailMap(companyRow, companyName) {
+            const addr = String(companyRow.ENDEREÇO||companyRow.Endereço||companyRow.Endereco||companyRow.endereço||'').trim();
+            const title = document.getElementById('companyDetailMapTitle'), frame = document.getElementById('companyDetailMapFrame'), link = document.getElementById('companyDetailMapLink');
+            if (addr) { const q = encodeURIComponent(`${companyName}, ${addr}`); title.textContent = `${companyName} — ${addr}`; frame.src = `https://maps.google.com/maps?q=${q}&t=m&z=17&output=embed`; link.href = `https://www.google.com/maps/search/?api=1&query=${q}`; link.classList.remove('hidden'); }
+            else { title.textContent = `${companyName} — Sem endereço cadastrado`; frame.src = 'about:blank'; link.classList.add('hidden'); }
+        }
+
+        function showCompanyOpportunities(companyRow) {
+            const panel = document.getElementById('company-opportunities-panel'), grid = document.getElementById('company-detail-grid');
+            const thead = document.getElementById('companyOppsHeader'), tbody = document.getElementById('companyOppsBody');
+            const nome = getCompanyRowName(companyRow) || 'Conta'; selectedCompanyName = nome;
+            const id = getCompanyRowId(companyRow).toLowerCase(), nl = nome.toLowerCase();
+            const opps = (allData["Oportunidades"]||[]).filter(o => { const ref = String(o.Empresa||o.empresa||o.EMPRESA||o.Cliente||'').trim().toLowerCase(); return (id && ref===id) || (nl && (ref===nl || resolveCompanyName(ref).toLowerCase()===nl)); });
+            document.getElementById('selected-company-name').textContent = nome;
+            document.getElementById('selected-company-summary').textContent = `${opps.length} oportunidade(s) • ${fmtBRL(opps.reduce((s,o)=>s+parseNum(o.Valor||o.valor),0))}`;
+            thead.innerHTML = ''; tbody.innerHTML = '';
+            if (!opps.length) tbody.innerHTML = `<tr><td style="text-align:center;color:#64748b;padding:20px;">Nenhuma oportunidade vinculada a esta conta.</td></tr>`;
+            else { const h = Object.keys(opps[0]).filter(k=>!isHiddenColumn(k)); thead.innerHTML = `<tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>`; tbody.innerHTML = opps.map(o=>`<tr>${h.map(x=>`<td>${formatCell(x,o[x]??'')}</td>`).join('')}</tr>`).join(''); }
+            panel.classList.remove('hidden');
+            renderCompanyContacts(companyRow, nome); renderCompanyDetailMap(companyRow, nome);
+            grid.classList.remove('hidden');
+        }
+
+        function filterCurrentTable() {
+            const term = (document.getElementById('searchInput').value || '').toLowerCase();
+            const isLeads = isPaidLeadsSheet(currentTab), useState = isLeads || isCompaniesSheet(currentTab);
+            const prodRaw = isLeads ? (document.getElementById('leadProductFilter').value||'all') : 'all', prod = prodRaw==='all'?'all':decodeURIComponent(prodRaw);
+            const st = useState ? (document.getElementById('leadStateFilter').value||'all') : 'all';
+            Array.from(document.querySelectorAll('#dynamicTableBody tr')).forEach((tr, idx) => {
+                const row = currentTableRows[idx];
+                if (!row) { tr.style.display = tr.textContent.toLowerCase().includes(term) ? '' : 'none'; return; }
+                const okSearch = !term || tr.textContent.toLowerCase().includes(term);
+                const okProd = !isLeads || prod === 'all' || getProductValue(row) === prod;
+                const okState = !useState || st === 'all' || getRowState(row, currentTab) === st;
+                tr.style.display = (okSearch && okProd && okState) ? '' : 'none';
+            });
+        }
+    </script>
+</body>
+</html>
